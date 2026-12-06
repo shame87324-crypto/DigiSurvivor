@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>DigiSurvivor</title>
+<style>
+    body { background:#111; color:white; font-family:Arial; text-align:center; }
+    canvas { background:#222; margin-top:20px; border:2px solid #555; }
+    #money { font-size:24px; margin-top:10px; }
+</style>
+</head>
+<body>
+
+<h1>DigiSurvivor - 單機版</h1>
+<div id="money">金錢：999,999,999（無限）</div>
+
+<canvas id="game" width="600" height="400"></canvas>
+
+<script>
+// --- 基本設定 ---
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+// 玩家
+let player = {
+    x: 300,
+    y: 200,
+    size: 20,
+    hp: 100,
+    maxHp: 100,
+    speed: 2,
+    atk: 10,
+    skills: [],
+};
+
+// 敵人列表
+let enemies = [];
+
+// --- 自動生成敵人 ---
+function spawnEnemy() {
+    enemies.push({
+        x: Math.random() * 600,
+        y: Math.random() * 400,
+        size: 15,
+        hp: 40,
+        speed: 1,
+    });
+}
+setInterval(spawnEnemy, 1500);
+
+// --- 技能系統（全部自動施放） ---
+player.skills.push({
+    name: "數碼光束",
+    cooldown: 2000,
+    lastCast: 0,
+    cast() {
+        enemies.forEach(e => {
+            e.hp -= player.atk * 2;
+        });
+    }
+});
+
+player.skills.push({
+    name: "數碼爆裂",
+    cooldown: 5000,
+    lastCast: 0,
+    cast() {
+        enemies.forEach(e => {
+            e.hp -= player.atk * 4;
+        });
+    }
+});
+
+player.skills.push({
+    name: "緊急修復",
+    cooldown: 8000,
+    lastCast: 0,
+    cast() {
+        if (player.hp < player.maxHp * 0.3) {
+            player.hp += player.maxHp * 0.25;
+            if (player.hp > player.maxHp) player.hp = player.maxHp;
+        }
+    }
+});
+
+// --- 自動施放技能 ---
+function autoCastSkills() {
+    let now = Date.now();
+    player.skills.forEach(skill => {
+        if (now - skill.lastCast >= skill.cooldown) {
+            skill.cast();
+            skill.lastCast = now;
+        }
+    });
+}
+
+// --- 自動尋敵 + 自動攻擊 ---
+function autoAttack() {
+    if (enemies.length === 0) return;
+
+    let target = enemies[0];
+    let dx = target.x - player.x;
+    let dy = target.y - player.y;
+    let dist = Math.sqrt(dx*dx + dy*dy);
+
+    if (dist < 25) {
+        target.hp -= player.atk;
+    } else {
+        player.x += dx / dist * player.speed;
+        player.y += dy / dist * player.speed;
+    }
+}
+
+// --- 更新敵人 ---
+function updateEnemies() {
+    enemies.forEach(e => {
+        let dx = player.x - e.x;
+        let dy = player.y - e.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+
+        if (dist < 20) {
+            player.hp -= 0.2;
+        } else {
+            e.x += dx / dist * e.speed;
+            e.y += dy / dist * e.speed;
+        }
+    });
+
+    enemies = enemies.filter(e => e.hp > 0);
+}
+
+// --- 繪製 ---
+function draw() {
+    ctx.clearRect(0, 0, 600, 400);
+
+    // 玩家
+    ctx.fillStyle = "cyan";
+    ctx.fillRect(player.x - player.size/2, player.y - player.size/2, player.size, player.size);
+
+    // 玩家血量
+    ctx.fillStyle = "lime";
+    ctx.fillRect(10, 10, (player.hp / player.maxHp) * 200, 10);
+
+    // 敵人
+    enemies.forEach(e => {
+        ctx.fillStyle = "red";
+        ctx.fillRect(e.x - e.size/2, e.y - e.size/2, e.size, e.size);
+    });
+}
+
+// --- 主迴圈 ---
+function gameLoop() {
+    autoCastSkills();
+    autoAttack();
+    updateEnemies();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
